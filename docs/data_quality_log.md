@@ -38,3 +38,18 @@ Only complaints with the product Credit card are kept. This leaves 251,490 compl
 3. Reworded templates remain after deduplication and may affect both trends and LLM accuracy.
 4. Some issues, such as Incorrect information on your report, describe how a card account appears on a credit report. A small sample of narratives fit this reading, but it has not been checked at scale.
 5. The missing narratives in the final months are assumed to come from narrative publishing ending on August 14, 2026. This has not been verified.
+
+
+## Cleaning results
+
+The script src/clean_data.py reads the 17 archive files, keeps only credit card complaints and saves them to data/processed/credit_card_complaints.parquet. Its counts match the inspection notebook exactly, with 251,490 complaints across 36 months, 109,519 narratives, 9,256 repeated narrative texts and 3,643 complaints in progress.
+
+Column names are converted to lowercase with underscores so they can be used in SQL without quoting. No rows are removed. Instead the script adds flag columns so each analysis can select the rows it needs.
+
+1. has_narrative marks complaints that include a narrative.
+2. is_closed marks complaints with a closed outcome.
+3. in_relief_window marks complaints received before July 2026.
+4. got_relief and got_monetary_relief mark relief reported by the company. They are empty for complaints that are not closed, so averages only use closed complaints.
+5. is_repeat_text marks narratives whose text matches an earlier complaint. The earliest copy is not marked.
+
+235,090 closed complaints fall inside the relief window and are used for relief rates.
