@@ -9,6 +9,13 @@ OUT_FILE = REPO_ROOT / "data" / "processed" / "credit_card_complaints.parquet"
 PRODUCT = "Credit card"
 RELIEF_END = pd.Timestamp("2026-07-01") # relief rates use complaints received before July 2026
 
+# the three nationwide credit bureaus, analysed separately from card issuers
+CREDIT_BUREAUS = [
+    "EQUIFAX, INC.",
+    "TRANSUNION INTERMEDIATE HOLDINGS, INC.",
+    "Experian Information Solutions Inc.",
+]
+
 RENAME = {
     "Date received": "date_received",
     "Product": "product",
@@ -56,6 +63,7 @@ def clean(df):
     df["is_timely"] = df["timely_response"] == "Yes"
     df["is_closed"] = df["company_response"].str.startswith("Closed")
     df["in_relief_window"] = df["date_received"] < RELIEF_END
+    df["is_credit_bureau"] = df["company"].isin(CREDIT_BUREAUS)
 
     # relief is only defined for closed complaints, so it is empty (NA) for the rest
     relief = df["company_response"].isin(["Closed with monetary relief", "Closed with non-monetary relief"])
@@ -80,6 +88,7 @@ def check(df):
     print(f"with narrative          {df['has_narrative'].sum():>9,}")
     print(f"repeated narrative text {df['is_repeat_text'].sum():>9,}")
     print(f"in progress             {(df['company_response'] == 'In progress').sum():>9,}")
+    print(f"credit bureau           {df['is_credit_bureau'].sum():>9,}")
     print(f"closed in relief window {(df['is_closed'] & df['in_relief_window']).sum():>9,}")
 
 
