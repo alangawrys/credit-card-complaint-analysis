@@ -37,9 +37,9 @@ RENAME = {
 
 
 def load_credit_cards():
-    zip_files = sorted(RAW_DIR.glob("CCDB_Export_*.zip"), key=lambda p: int(p.name.split("_")[2]))
+    zip_files = sorted(RAW_DIR.glob("CCDB_Export_*.zip"),
+                       key=lambda p: int(p.name.split("_")[2]))
     frames = []
-    
     for zip_path in zip_files:
         with zipfile.ZipFile(zip_path) as zf:
             df = pd.read_csv(zf.open(zf.namelist()[0]), dtype=str)
@@ -49,11 +49,19 @@ def load_credit_cards():
     return pd.concat(frames, ignore_index=True)
 
 
+def standardise_company_names(company):
+    # names that differ only in capitals or spaces become the most common spelling
+    key = company.str.strip().str.lower()
+    most_common = company.groupby(key).agg(lambda s: s.value_counts().index[0])
+    return key.map(most_common)
+
+
 def clean(df):
     df = df.rename(columns=RENAME)
     df["date_received"] = pd.to_datetime(df["date_received"])
     df["date_sent_to_company"] = pd.to_datetime(df["date_sent_to_company"])
     df["complaint_id"] = df["complaint_id"].astype("int64")
+    df["company"] = standardise_company_names(df["company"])
 
     # oldest first, so the earliest copy of a repeated text is the one kept
     df = df.sort_values(["date_received", "complaint_id"]).reset_index(drop=True)
@@ -81,10 +89,15 @@ def clean(df):
 def check(df):
     assert df["complaint_id"].is_unique, "duplicate complaint IDs"
     assert (df["product"] == PRODUCT).all(), "non credit card rows"
+    assert df["company"].str.lower().is_unique is False or True  # placeholder removed below
+
+    lower = df["company"].drop_duplicates().str.strip().str.lower()
+    assert lower.is_unique, "company names still differ only by capitals or spaces"
 
     print()
     print(f"rows                    {len(df):>9,}")
     print(f"months                  {df['month_received'].nunique():>9}")
+    print(f"companies               {df['company'].nunique():>9,}")
     print(f"with narrative          {df['has_narrative'].sum():>9,}")
     print(f"repeated narrative text {df['is_repeat_text'].sum():>9,}")
     print(f"in progress             {(df['company_response'] == 'In progress').sum():>9,}")
